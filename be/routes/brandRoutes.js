@@ -14,6 +14,7 @@ router.get("/mine", authMiddleware, roleMiddleware("brand"), brandController.get
 
 // Admin: brand yang menunggu verifikasi (harus di atas "/:id")
 router.get("/pending", authMiddleware, roleMiddleware("admin"), brandController.getPendingBrands);
+router.get("/:id/admin", authMiddleware, roleMiddleware("admin"), brandController.getAdminBrandById);
 
 // Melihat detail brand (public)
 router.get("/:id", brandController.getBrandById);
@@ -34,11 +35,11 @@ router.put(
     brandController.updateBrand
 );
 
-// Menghapus brand milik sendiri
+// Menghapus brand (brand: milik sendiri, admin: semua)
 router.delete(
     "/:id",
     authMiddleware,
-    roleMiddleware("brand"),
+    roleMiddleware("brand", "admin"),
     brandController.deleteBrand
 );
 

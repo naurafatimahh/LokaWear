@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const db = require("../config/database");
 
 const authMiddleware = (req, res, next) => {
     try {
@@ -24,9 +25,18 @@ const authMiddleware = (req, res, next) => {
             { algorithms: ["HS256"] }
         );
 
-        req.user = decoded;
+        db.query("SELECT is_active FROM users WHERE user_id = ?", [decoded.user_id], (error, rows) => {
+            if (error) {
+                console.error(error);
+                return res.status(500).json({ message: "Gagal memvalidasi status akun" });
+            }
+            if (rows.length === 0 || Number(rows[0].is_active) === 0) {
+                return res.status(403).json({ message: "Akun ini tidak aktif" });
+            }
 
-        next();
+            req.user = decoded;
+            next();
+        });
 
     } catch (error) {
         return res.status(401).json({

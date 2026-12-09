@@ -4,7 +4,7 @@ const db = require("../config/database");
 // Mengambil semua brand
 const getAllBrands = (callback) => {
     const sql = `
-        SELECT brand_id, brand_name, city, description, logo, instagram_url, website_url, created_at
+        SELECT brand_id, brand_name, city, description, logo, instagram_url, tiktok_url, website_url, verification_status, created_at
         FROM brands
         ORDER BY created_at DESC
     `;
@@ -15,9 +15,23 @@ const getAllBrands = (callback) => {
 // Mengambil brand berdasarkan ID
 const getBrandById = (brandId, callback) => {
     const sql = `
-        SELECT brand_id, brand_name, city, description, logo, instagram_url, website_url, created_at
+        SELECT brand_id, brand_name, city, description, logo, instagram_url, tiktok_url, website_url, created_at
         FROM brands
         WHERE brand_id = ?
+    `;
+
+    db.query(sql, [brandId], callback);
+};
+
+const getAdminBrandById = (brandId, callback) => {
+    const sql = `
+        SELECT b.brand_id, b.brand_name, b.city, b.description, b.logo,
+               b.instagram_url, b.tiktok_url, b.website_url,
+               b.verification_status, b.verification_note, b.created_at,
+               u.name AS owner_name, u.email AS owner_email
+        FROM brands AS b
+        JOIN users AS u ON u.user_id = b.user_id
+        WHERE b.brand_id = ?
     `;
 
     db.query(sql, [brandId], callback);
@@ -31,6 +45,7 @@ const createBrand = (
     description,
     logo,
     instagramUrl,
+    tiktokUrl,
     websiteUrl,
     callback
 ) => {
@@ -43,9 +58,10 @@ const createBrand = (
             description,
             logo,
             instagram_url,
+            tiktok_url,
             website_url
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     db.query(
@@ -57,6 +73,7 @@ const createBrand = (
             description,
             logo,
             instagramUrl,
+            tiktokUrl,
             websiteUrl
         ],
         callback
@@ -72,6 +89,7 @@ const updateBrand = (
     description,
     logo,
     instagramUrl,
+    tiktokUrl,
     websiteUrl,
     callback
 ) => {
@@ -83,6 +101,7 @@ const updateBrand = (
             description = ?,
             logo = ?,
             instagram_url = ?,
+            tiktok_url = ?,
             website_url = ?
         WHERE brand_id = ?
         AND user_id = ?
@@ -96,6 +115,7 @@ const updateBrand = (
             description,
             logo,
             instagramUrl,
+            tiktokUrl,
             websiteUrl,
             brandId,
             userId
@@ -104,15 +124,15 @@ const updateBrand = (
     );
 };
 
-// Menghapus brand milik sendiri
+// Menghapus brand milik sendiri (userId null = admin, tanpa cek pemilik)
 const deleteBrand = (brandId, userId, callback) => {
     const sql = `
         DELETE FROM brands
         WHERE brand_id = ?
-        AND user_id = ?
+        AND (? IS NULL OR user_id = ?)
     `;
 
-    db.query(sql, [brandId, userId], callback);
+    db.query(sql, [brandId, userId, userId], callback);
 };
 
 // PO aktif: sudah mulai (atau tanpa tanggal mulai) dan belum berakhir
@@ -127,7 +147,7 @@ const getDashboardByUser = async (userId) => {
     const q = db.promise();
 
     const [brands] = await q.query(
-        `SELECT brand_id, brand_name, city, description, logo, instagram_url, website_url, verification_status
+        `SELECT brand_id, brand_name, city, description, logo, instagram_url, tiktok_url, website_url, verification_status
          FROM brands
          WHERE user_id = ?`,
         [userId]
@@ -174,19 +194,20 @@ const getPendingBrands = (callback) => {
 };
 
 // Admin menetapkan status verifikasi brand
-const setVerification = (brandId, status, callback) => {
+const setVerification = (brandId, status, note, callback) => {
     const sql = `
         UPDATE brands
-        SET verification_status = ?
+        SET verification_status = ?, verification_note = ?
         WHERE brand_id = ?
     `;
 
-    db.query(sql, [status, brandId], callback);
+    db.query(sql, [status, note, brandId], callback);
 };
 
 module.exports = {
     getPendingBrands,
     setVerification,
+    getAdminBrandById,
     getDashboardByUser,
     getAllBrands,
     getBrandById,

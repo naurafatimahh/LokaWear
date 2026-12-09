@@ -9,6 +9,7 @@ const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
+const path = require("path");
 
 require("./config/database");
 
@@ -19,16 +20,30 @@ const wishlistRoutes = require("./routes/wishlistRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 
 const authMiddleware = require("./middleware/authMiddleware");
+const productModel = require("./models/productModel");
 
 const app = express();
 
 app.use(helmet());
+app.use("/uploads/products", express.static(path.join(__dirname, "uploads", "products"), {
+    setHeaders: (res) => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
+}));
 app.use(cors({
     origin: process.env.CORS_ORIGIN
         ? process.env.CORS_ORIGIN.split(",")
         : false
 }));
 app.use(express.json({ limit: "100kb" }));
+
+app.use((req, res, next) => {
+  console.log(`[REQUEST] ${req.method} ${req.originalUrl}`);
+
+  res.on('finish', () => {
+    console.log(`[RESPONSE] ${res.statusCode}`);
+  });
+
+  next();
+});
 
 // Pembatasan umum + lebih ketat untuk login/register
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300 }));
@@ -67,4 +82,11 @@ const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    const activateScheduledProducts = () => {
+        productModel.activateDueComingSoonProducts((err) => {
+            if (err) console.error("Gagal mengaktifkan produk Coming Soon terjadwal:", err);
+        });
+    };
+    activateScheduledProducts();
+    setInterval(activateScheduledProducts, 60 * 1000).unref();
 });

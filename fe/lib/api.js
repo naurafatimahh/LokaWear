@@ -14,14 +14,15 @@ export class ApiError extends Error {
 
 export async function api(path, { method = 'GET', body, token } = {}) {
   let res
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(!isFormData && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: body && JSON.stringify(body),
+      body: body && (isFormData ? body : JSON.stringify(body)),
     })
   } catch {
     throw new ApiError('Tidak bisa terhubung ke server. Pastikan backend menyala dan HP satu jaringan dengan laptop.', 0)

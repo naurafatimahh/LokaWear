@@ -1,18 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { useCallback, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { ADMIN_TABS, BottomNav } from './Screen'
 import { api } from '../lib/api'
 import { BG, DESIGN_WIDTH, ORANGE } from '../lib/ui'
 
 const PEACH = '#FDE6D8'
 const BORDER = 'rgba(194,65,12,0.2)'
+const dateOnly = (value) => value ? String(value).slice(0, 10) : ''
+const localToday = () => {
+  const today = new Date()
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+}
 
 // Home untuk role "admin". Desain: Figma frame "HomePage" (dashboard admin).
 export default function AdminHome({ user, token, onLogout }) {
   const { width } = useWindowDimensions()
   const s = width / DESIGN_WIDTH
   const insets = useSafeAreaInsets()
+  const router = useRouter()
 
   const [stats, setStats] = useState({})
   const [pending, setPending] = useState([])
@@ -27,15 +35,13 @@ export default function AdminHome({ user, token, onLogout }) {
         api('/api/products'),
         api('/api/brands/pending', { token }),
       ])
-      const now = Date.now()
+      const today = localToday()
       setStats({
         users: users.length,
         brands: brands.data.length,
-        // Backend belum membedakan produk aktif/nonaktif: semua produk dihitung aktif.
-        products: products.data.length,
-        // PO dibuka: sudah mulai (atau tanpa tanggal mulai) dan belum berakhir
+        products: products.data.filter((p) => ['available', 'pre_order', 'restock'].includes(p.status)).length,
         openPo: products.data.filter(
-          (p) => p.po_end && new Date(p.po_end) >= now && (!p.po_start || new Date(p.po_start) <= now)
+          (p) => p.status === 'pre_order' && p.po_end && dateOnly(p.po_end) >= today && (!p.po_start || dateOnly(p.po_start) <= today)
         ).length,
       })
       setPending(pend.data)
@@ -44,27 +50,11 @@ export default function AdminHome({ user, token, onLogout }) {
     }
   }, [token])
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     load()
-  }, [load])
+  }, [load]))
 
-  const verify = (brand) =>
-    Alert.alert('Verifikasi brand', `Verifikasi "${brand.brand_name}"?`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Verifikasi',
-        onPress: async () => {
-          try {
-            await api(`/api/brands/${brand.brand_id}/verify`, { method: 'PATCH', token, body: { status: 'verified' } })
-            setPending((list) => list.filter((b) => b.brand_id !== brand.brand_id))
-          } catch (e) {
-            Alert.alert('Gagal', e.message)
-          }
-        },
-      },
-    ])
-
-  const comingSoon = (name) => Alert.alert(name, 'Fitur ini belum tersedia.')
+  const verify = (brand) => router.push(`/admin/brand/${brand.brand_id}`)
 
   const Stat = ({ label, value }) => (
     <View style={[styles.statCard, { height: 45 * s, borderRadius: 4 * s, paddingHorizontal: 7 * s, paddingTop: 7 * s }]}>
@@ -73,9 +63,9 @@ export default function AdminHome({ user, token, onLogout }) {
     </View>
   )
 
-  const Action = ({ label }) => (
+  const Action = ({ label, to }) => (
     <Pressable
-      onPress={() => comingSoon(label)}
+      onPress={() => router.push(to)}
       style={[styles.action, { height: 24 * s, borderRadius: 5 * s }]}
     >
       <Text style={[styles.actionText, { fontSize: 8 * s }]}>{label}</Text>
@@ -86,7 +76,7 @@ export default function AdminHome({ user, token, onLogout }) {
     <View style={styles.container}>
       <StatusBar style="dark" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20 * s, paddingTop: insets.top + 8 * s, paddingBottom: 70 * s }}
+        contentContainerStyle={{ paddingHorizontal: 20 * s, paddingTop: insets.top + 8 * s, paddingBottom: 70 * s + insets.bottom }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
@@ -109,8 +99,8 @@ export default function AdminHome({ user, token, onLogout }) {
         </View>
 
         <View style={[styles.grid, { gap: 3 * s, marginTop: 16 * s }]}>
-          <View style={{ width: '49%' }}><Action label="Kelola PO" /></View>
-          <View style={{ width: '49%' }}><Action label="Laporan" /></View>
+          <View style={{ width: '49%' }}><Action label="Kelola PO" to="/admin/po" /></View>
+          <View style={{ width: '49%' }}><Action label="Laporan" to="/admin/report" /></View>
         </View>
 
         <Text style={[styles.title, { fontSize: 8 * s, marginTop: 14 * s, marginBottom: 8 * s }]}>Menunggu verifikasi</Text>
@@ -138,8 +128,7 @@ export default function AdminHome({ user, token, onLogout }) {
         ))}
       </ScrollView>
 
-      {/* Navbar: desain ikon belum ditentukan di Figma */}
-      <View style={[styles.navbar, { left: 20 * s, right: 20 * s, height: 28 * s, bottom: 16 * s }]} />
+      <BottomNav tabs={ADMIN_TABS} />
     </View>
   )
 }
@@ -171,7 +160,6 @@ const styles = StyleSheet.create({
   badgeText: { fontWeight: '600', color: ORANGE },
   verifyBtn: { backgroundColor: ORANGE, alignItems: 'center', justifyContent: 'center' },
   verifyText: { fontWeight: '600', color: '#fff' },
-  navbar: { position: 'absolute', backgroundColor: ORANGE },
   error: { color: '#B91C1C', marginTop: 12, textAlign: 'center' },
   empty: { textAlign: 'center', color: 'rgba(0,0,0,0.5)' },
 })

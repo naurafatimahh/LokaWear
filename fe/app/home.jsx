@@ -28,7 +28,7 @@ export default function Home() {
       await api('/api/profile', { token: saved.token })
       setSession(saved)
     } catch (e) {
-      if (e.status === 401) {
+      if (e.status === 401 || e.status === 403) {
         await clearSession()
         return router.replace('/login')
       }

@@ -91,7 +91,7 @@ export default function Login() {
   )
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20 * s, paddingTop: 91 * s, paddingBottom: 40 * s }}

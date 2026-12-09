@@ -1,0 +1,12 @@
+ALTER TABLE users
+  ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1;
+
+ALTER TABLE brands
+  ADD COLUMN tiktok_url VARCHAR(500) NULL,
+  ADD COLUMN verification_note TEXT NULL;
+
+ALTER TABLE products
+  ADD COLUMN category VARCHAR(100) NULL,
+  ADD COLUMN instagram_url VARCHAR(500) NULL,
+  ADD COLUMN tiktok_url VARCHAR(500) NULL,
+  ADD COLUMN po_notification_sent_at DATETIME NULL;
